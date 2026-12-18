@@ -131,3 +131,12 @@ Jangan mengklaim OCR "bekerja" sebelum bagian ini diuji.
 4. **`app/api/ai/parse-nota/route.ts`**: Endpoint API POST resmi yang menerima file gambar `multipart/form-data` maupun JSON Base64.
 5. **`app/dashboard/belanja/page.tsx`**: Layar konfirmasi belanja interaktif (S11) yang mematuhi prinsip FR-38 (*"AI hanya menyarankan, pemilik selalu menyetujui"*), memungkinkan pengeditan angka rupiah, jumlah, dan penambahan item secara langsung.
 
+---
+
+## 18 Desember 2026 — Isi Cepat Catatan Resep Bebas & Foto Catatan Resep
+
+### Komponen yang dibangun
+1. **`lib/ai/resep-draft.ts` & `lib/ai/resep.ts`**: Mengekstrak teks resep bebas maupun foto catatan resep (tulisan tangan/cetakan) menjadi JSON terstruktur (`menuName`, `sellPrice`, `batchYield`, `ingredients`, `fixedCosts`) memakai `callGeminiVisionWithFallback` (`cacheKind: "resep_parse"` / `"resep_image_parse"`, `responseSchema` ketat). Pemetaan bahan dan konversi satuan dilakukan **secara deterministik di kode** menggunakan `cariBahan()`, `matchReceiptItem()`, dan `keSatuanDasar()`, termasuk perkiraan konversi cair-ke-berat untuk minyak (`1 liter ≈ 0,9 kg`) dan deduplikasi bahan kembar.
+2. **`lib/ai/image-validation.ts` & `app/api/ai/parse-resep/route.ts`**: Validasi magic-byte/ukuran gambar hingga 8 MB dipakai bersama dengan `/api/ai/parse-nota` (tanpa duplikasi). Endpoint `POST` terautentikasi mendukung `multipart/form-data` (unggah foto) maupun JSON (`text` / `imageBase64`), pembatasan permintaan (`enforceOcrRateLimit`), batas input teks 1.500 karakter, dan penolakan input non-resep (`422`). Tidak mengirim data identitas warung/email/nomor HP ke LLM.
+3. **`components/menu/ResepAiPanel.tsx` & `MenuForm.tsx`**: Panel lipat opsional di `/dashboard/menu/tambah` dengan input teks bebas, unggah foto catatan resep, dan contoh cepat yang mengisi draf form untuk diperiksa pemilik sebelum menyimpan ke database. Jika Gemini tidak aktif atau gagal, form manual tetap berfungsi penuh.
+

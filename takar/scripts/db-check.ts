@@ -1,6 +1,7 @@
 import { Client } from "pg";
 import * as fs from "fs";
 import * as path from "path";
+import { getDatabaseConfigError } from "../lib/db/client";
 
 async function check() {
   console.log("\n🔍 MEMERIKSA KONEKSI KE SUPABASE POSTGRESQL...\n");
@@ -17,8 +18,9 @@ async function check() {
     }
   }
 
-  if (!connectionString) {
-    console.error("❌ GAGAL: DATABASE_URL tidak ditemukan di .env.local!");
+  const configError = getDatabaseConfigError(connectionString);
+  if (configError) {
+    console.error(`❌ GAGAL: ${configError}`);
     process.exit(1);
   }
 
