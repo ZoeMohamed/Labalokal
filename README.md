@@ -66,31 +66,24 @@ Alur utama LabaLokal menghubungkan data harga pasar, resep warung, dan perhitung
 
 ### Arsitektur tingkat tinggi
 
-\`\`\`text
-Bank Indonesia (PIHPS)
-        │
-        ▼
-Vercel Cron — setiap hari pukul 13:30 WIB
-        │
-        ▼
-Next.js API Routes ───────────────► Supabase PostgreSQL
-        │                           harga, resep, riwayat,
-        │                           transaksi, dan peringatan
-        │
-        ▼
-Dashboard LabaLokal
-        ▲
-        │
-Pemilik warung ──► Next.js 16 / React 19
-        │
-        ├──► Gemini Flash
-        │    Pembacaan nota dan draf transaksi
-        │
-        └──► Supabase Auth + Row Level Security (RLS)
-             Isolasi data berdasarkan akun/warung
-\`\`\`
+Diagram berikut menunjukkan hubungan antara sumber harga, aplikasi, layanan AI, dan penyimpanan data.
 
-Perhitungan modal, keuntungan, bahan penyebab, dan peringatan dilakukan oleh **kode deterministik**, bukan oleh AI. Gemini Flash digunakan untuk membantu membaca informasi dari foto atau catatan. Pemilik tetap memeriksa dan mengonfirmasi hasil AI sebelum data disimpan.
+```mermaid
+flowchart TB
+    BI["BI Hargapangan (PIHPS)"] -->|Pembaruan harga harian| CRON["Vercel Cron<br/>13:30 WIB"]
+    CRON --> API["Next.js API Routes<br/>Ingestion harga"]
+    API --> DB[("Supabase PostgreSQL<br/>Harga · resep · riwayat · transaksi · peringatan")]
+
+    OWNER["Pemilik warung"] --> WEB["LabaLokal Web App<br/>Next.js 16 · React 19"]
+    WEB <--> DB
+    WEB --> AUTH["Supabase Auth<br/>Row Level Security (RLS)"]
+    AUTH --> DB
+    WEB --> AI["Gemini Flash<br/>OCR nota dan draf transaksi"]
+    WEB --> EDGE["Supabase Edge Function<br/>register-user"]
+    EDGE --> AUTH
+```
+
+Perhitungan modal, keuntungan, bahan penyebab, dan peringatan dijalankan oleh **business logic yang deterministik**, bukan oleh AI. Gemini Flash hanya membantu membaca informasi dari foto atau catatan. Pemilik tetap memeriksa dan mengonfirmasi hasil AI sebelum data disimpan.
 
 ## Teknologi yang digunakan
 
@@ -129,24 +122,31 @@ Bagian ini berisi instruksi untuk menjalankan, menguji, dan melakukan deployment
 
 ## Struktur repository
 
-\`\`\`text
+```text
 Labalokal/
-├── takar/                 # Aplikasi Next.js
-│   ├── app/               # Halaman, API routes, dan endpoint aplikasi
-│   ├── components/        # Komponen antarmuka
-│   ├── lib/               # Business logic, layanan data, autentikasi, integrasi AI
-│   ├── tests/              # Pengujian
-│   ├── scripts/            # Seed data, database check, dan QA
-│   └── public/             # Logo dan aset statis
+├── takar/                         # Aplikasi utama (Next.js)
+│   ├── app/                        # Halaman dan API routes
+│   ├── components/                 # Komponen antarmuka
+│   ├── lib/                        # Business logic dan integrasi layanan
+│   ├── tests/                      # Pengujian otomatis
+│   ├── scripts/                    # Seed data, database check, dan QA
+│   └── public/                     # Logo dan aset statis
 ├── db/
-│   └── supabase/           # Migrasi SQL dan skrip verifikasi
-├── supabase/               # Konfigurasi Supabase CLI dan Edge Functions
-├── docs/                   # Dokumentasi produk dan teknis
-├── design/                 # Brief dan panduan desain
-└── package.json            # Pintasan perintah developer
-\`\`\`
+│   └── supabase/                   # Migrasi SQL dan skrip verifikasi
+├── supabase/                       # Konfigurasi CLI dan Edge Functions
+├── docs/                           # Dokumentasi produk dan teknis
+├── design/                         # Brief dan panduan desain
+└── package.json                    # Pintasan perintah developer
+```
 
-> **Catatan database:** gunakan file migrasi di \`db/supabase/\` sebagai acuan skema yang berlaku. File \`db/schema.sql\` merupakan skema awal dan tidak lagi sepenuhnya sinkron dengan migrasi.
+**Area yang paling sering digunakan:**
+
+- `takar/app/` dan `takar/components/` — pengembangan halaman serta antarmuka.
+- `takar/lib/` — perhitungan modal, layanan data, autentikasi, dan integrasi AI.
+- `db/supabase/` — perubahan skema database dan verifikasi migrasi.
+- `docs/` — spesifikasi produk, arsitektur, kebutuhan sistem, dan panduan penggunaan.
+
+> **Catatan database:** gunakan file migrasi di `db/supabase/` sebagai acuan skema yang berlaku. File `db/schema.sql` merupakan skema awal dan tidak lagi sepenuhnya sinkron dengan migrasi.
 
 ## Persyaratan
 
@@ -161,25 +161,25 @@ Sebelum menjalankan aplikasi, siapkan:
 
 1. Clone repository dan masuk ke direktori proyek:
 
-   \`\`\`bash
+   ```bash
    git clone https://github.com/ZoeMohamed/Labalokal.git
    cd Labalokal
-   \`\`\`
+   ```
 
 2. Buat file environment lokal:
 
-   \`\`\`bash
+   ```bash
    cp takar/.env.example takar/.env.local
-   \`\`\`
+   ```
 
 3. Isi variabel environment sesuai konfigurasi Supabase dan layanan yang digunakan.
 
 4. Install dependency dan jalankan development server:
 
-   \`\`\`bash
+   ```bash
    npm ci --prefix takar
    npm run dev
-   \`\`\`
+   ```
 
 5. Buka [http://localhost:3000](http://localhost:3000).
 
@@ -189,74 +189,97 @@ Pengguna yang belum masuk akan diarahkan ke halaman login.
 
 | Variabel | Keterangan |
 |---|---|
-| \`NEXT_PUBLIC_SUPABASE_URL\` | URL proyek Supabase. |
-| \`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY\` | Publishable key untuk akses dari browser. |
-| \`DATABASE_URL\` | Connection string Supabase PostgreSQL, disarankan menggunakan transaction pooler pada port \`6543\`. |
-| \`GEMINI_API_KEY\` | API key untuk fitur AI. |
-| \`GEMINI_API_KEY_NEXT\` | Opsional, digunakan saat proses rotasi API key. |
-| \`CRON_SECRET\` | Secret untuk mengamankan endpoint pekerjaan terjadwal. |
-| \`TAKAR_DEMO_MODE\` | Aktifkan hanya untuk presentasi lokal dengan data seed. Wajib \`false\` pada deployment produksi. |
-| \`TAKAR_DEMO_BUSINESS_ID\` | ID warung demo yang digunakan pada mode demo lokal. |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL proyek Supabase. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key untuk akses dari browser. |
+| `DATABASE_URL` | Connection string Supabase PostgreSQL, disarankan menggunakan transaction pooler pada port `6543`. |
+| `GEMINI_API_KEY` | API key untuk fitur AI. |
+| `GEMINI_API_KEY_NEXT` | Opsional, digunakan saat proses rotasi API key. |
+| `CRON_SECRET` | Secret untuk mengamankan endpoint pekerjaan terjadwal. |
+| `TAKAR_DEMO_MODE` | Aktifkan hanya untuk presentasi lokal dengan data seed. Wajib `false` pada deployment produksi. |
+| `TAKAR_DEMO_BUSINESS_ID` | ID warung demo yang digunakan pada mode demo lokal. |
 
-Simpan nilai rahasia di password manager atau secret manager. Jangan membagikan nilainya melalui chat dan jangan pernah melakukan commit terhadap file \`.env.local\`.
+Simpan nilai rahasia di password manager atau secret manager. Jangan membagikan nilainya melalui chat dan jangan pernah melakukan commit terhadap file `.env.local`.
 
-## Database setup
+## Database Setup
 
-Gunakan connection string dengan hak akses admin untuk menjalankan migrasi. Jalankan perintah dari root repository.
+Bagian ini menjelaskan cara menerapkan skema Supabase pada database baru atau database pengembangan. Jalankan seluruh perintah dari **root repository**.
 
-Migrasi harus diterapkan secara berurutan:
+### 1. Siapkan koneksi database
 
-\`\`\`bash
-DB_URL="postgresql://..."
+Gunakan connection string PostgreSQL dengan hak akses admin. Untuk Supabase, gunakan connection string yang sesuai dengan konfigurasi proyek.
 
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/01_migration.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/03_security_alignment.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/04_integrity_alignment.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/05_resep_efektif.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/06_security_and_price_provenance.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/06_ai_ocr_hardening.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/06_timezone_jakarta.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/07_bahan_warung.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/08_bi_semarang_repair.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/09_onboarding_panduan.sql
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f db/supabase/10_buku_kas_etalase.sql
-\`\`\`
+```bash
+export DB_URL="postgresql://<USER>:<PASSWORD>@<HOST>:6543/postgres"
+```
 
-Jalankan skrip verifikasi setelah migrasi:
+> Ganti placeholder dengan kredensial database yang sebenarnya. Jangan commit connection string atau menyimpan kredensial produksi di repository.
 
-\`\`\`bash
+### 2. Jalankan migrasi secara berurutan
+
+Gunakan urutan berikut. Setiap file migrasi dijalankan dalam satu transaksi; proses akan berhenti jika salah satu migrasi gagal.
+
+```bash
+set -euo pipefail
+
+migrations=(
+  "db/supabase/01_migration.sql"
+  "db/supabase/03_security_alignment.sql"
+  "db/supabase/04_integrity_alignment.sql"
+  "db/supabase/05_resep_efektif.sql"
+  "db/supabase/06_security_and_price_provenance.sql"
+  "db/supabase/06_ai_ocr_hardening.sql"
+  "db/supabase/06_timezone_jakarta.sql"
+  "db/supabase/07_bahan_warung.sql"
+  "db/supabase/08_bi_semarang_repair.sql"
+  "db/supabase/09_onboarding_panduan.sql"
+  "db/supabase/10_buku_kas_etalase.sql"
+)
+
+for migration in "${migrations[@]}"; do
+  echo "Applying ${migration}"
+  psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f "$migration"
+done
+```
+
+### 3. Verifikasi hasil migrasi
+
+Setelah seluruh migrasi berhasil, jalankan skrip verifikasi berikut:
+
+```bash
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f db/supabase/05_verify.sql
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f db/supabase/07_verify.sql
-\`\`\`
+```
 
-Keterangan tambahan:
+### Catatan file SQL
 
-- \`02_queries.sql\` berisi catatan query dari tahap perancangan, bukan file migrasi yang dijalankan.
-- \`07_rollback.sql\` hanya digunakan bila perubahan katalog dari migrasi 07 perlu dibatalkan.
+| File | Keterangan |
+|---|---|
+| `02_queries.sql` | Catatan query dari tahap perancangan; tidak dijalankan sebagai migrasi. |
+| `07_rollback.sql` | Hanya digunakan jika perubahan katalog dari migrasi 07 perlu dibatalkan. |
 
 ### Mengisi data awal
 
-Jalankan perintah berikut dari direktori \`takar\`:
+Jalankan perintah berikut dari direktori `takar`:
 
-\`\`\`bash
+```bash
 npx tsx scripts/seed-regions.ts
-\`\`\`
+```
 
 Perintah tersebut mengisi referensi 110 kota/kabupaten BI. Untuk database demo, daftarkan akun khusus terlebih dahulu, lalu jalankan:
 
-\`\`\`bash
+```bash
 LABALOKAL_DEMO_EMAIL=demo@example.com npx tsx scripts/seed.ts
-\`\`\`
+```
 
 ## Supabase Edge Function
 
-Proses pendaftaran akun menggunakan Edge Function \`register-user\`. Deploy fungsi tersebut ke proyek Supabase:
+Proses pendaftaran akun menggunakan Edge Function `register-user`. Deploy fungsi tersebut ke proyek Supabase:
 
-\`\`\`bash
+```bash
 supabase functions deploy register-user --project-ref <PROJECT_REF>
-\`\`\`
+```
 
-Konfigurasi fungsi terdapat di \`supabase/config.toml\`. Fungsi ini menggunakan konfigurasi Supabase dari environment proyek.
+Konfigurasi fungsi terdapat di `supabase/config.toml`. Fungsi ini menggunakan konfigurasi Supabase dari environment proyek.
 
 ## Pengujian dan pemeriksaan kode
 
@@ -264,14 +287,14 @@ Jalankan perintah berikut dari root repository:
 
 | Perintah | Kegunaan |
 |---|---|
-| \`npm test\` | Menjalankan seluruh 12 rangkaian pengujian. |
-| \`npm run lint\` | Menjalankan pemeriksaan ESLint. |
-| \`npm run build\` | Membuat production build Next.js. |
-| \`npm run db:check\` | Memeriksa koneksi dan data database; membutuhkan \`DATABASE_URL\`. |
+| `npm test` | Menjalankan seluruh 12 rangkaian pengujian. |
+| `npm run lint` | Menjalankan pemeriksaan ESLint. |
+| `npm run build` | Membuat production build Next.js. |
+| `npm run db:check` | Memeriksa koneksi dan data database; membutuhkan `DATABASE_URL`. |
 
 Pengujian unit mencakup perhitungan modal, tanggal, bahan, biaya, prioritas, OCR, integrasi BI, format rupiah, onboarding, buku kas, resep AI, dan pencocokan kompetitor.
 
-QA browser tersedia di \`takar/scripts/qa-browser.mjs\`. Jalankan hanya menggunakan akun uji dan database yang memang disiapkan untuk pengujian karena skrip tersebut membuat serta menghapus data uji.
+QA browser tersedia di `takar/scripts/qa-browser.mjs`. Jalankan hanya menggunakan akun uji dan database yang memang disiapkan untuk pengujian karena skrip tersebut membuat serta menghapus data uji.
 
 ## Deployment
 
@@ -279,21 +302,21 @@ Aplikasi dapat di-deploy melalui Vercel dengan konfigurasi berikut:
 
 | Pengaturan | Nilai |
 |---|---|
-| Production Branch | \`main\` |
+| Production Branch | `main` |
 | Framework Preset | Next.js |
-| Root Directory | \`takar\` |
-| Install Command | \`npm ci\` |
-| Build Command | \`npm run build\` |
-| Function Region | \`bom1\` |
+| Root Directory | `takar` |
+| Install Command | `npm ci` |
+| Build Command | `npm run build` |
+| Function Region | `bom1` |
 
-Tambahkan environment variables dari \`takar/.env.example\` pada Vercel Project Settings. Pastikan:
+Tambahkan environment variables dari `takar/.env.example` pada Vercel Project Settings. Pastikan:
 
-- \`TAKAR_DEMO_MODE=false\` untuk deployment produksi.
-- \`CRON_SECRET\` menggunakan nilai acak yang kuat.
-- \`DATABASE_URL\` menggunakan transaction pooler Supabase pada port \`6543\`.
-- Jika koneksi database produksi menggunakan \`DATABASE_SSL_CA\`, sertifikat CA harus disediakan melalui environment dan konfigurasi SSL mengikuti panduan aplikasi.
+- `TAKAR_DEMO_MODE=false` untuk deployment produksi.
+- `CRON_SECRET` menggunakan nilai acak yang kuat.
+- `DATABASE_URL` menggunakan transaction pooler Supabase pada port `6543`.
+- Jika koneksi database produksi menggunakan `DATABASE_SSL_CA`, sertifikat CA harus disediakan melalui environment dan konfigurasi SSL mengikuti panduan aplikasi.
 
-Vercel Cron menjalankan proses pembaruan harga melalui endpoint \`/api/cron/harian\` setiap hari pukul **13:30 WIB** (06:30 UTC). Cron menggunakan \`CRON_SECRET\` sebagai bearer token dan dijalankan pada deployment Production.
+Vercel Cron menjalankan proses pembaruan harga melalui endpoint `/api/cron/harian` setiap hari pukul **13:30 WIB** (06:30 UTC). Cron menggunakan `CRON_SECRET` sebagai bearer token dan dijalankan pada deployment Production.
 
 ## Aturan bisnis penting
 
@@ -311,7 +334,7 @@ Input resep mengikuti cara pemilik warung bekerja, misalnya *"2 kg ayam menghasi
 
 ## Dokumentasi
 
-Dokumentasi produk dan teknis tersedia di folder [\`docs/\`](docs/).
+Dokumentasi produk dan teknis tersedia di folder [`docs/`](docs/).
 
 | Dokumen | Isi |
 |---|---|
