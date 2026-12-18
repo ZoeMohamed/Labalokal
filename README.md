@@ -35,7 +35,20 @@ Pemilik cukup memasukkan resep berdasarkan proses memasak sehari-hari, misalnya 
 
 LabaLokal dirancang untuk **melengkapi operasional warung**, bukan menggantikan aplikasi kasir atau sistem POS.
 
-**Coba aplikasi:** [Demo LabaLokal — tanpa perlu membuat akun](https://labalokal.vercel.app/demo). Demo menyediakan contoh perbandingan harga di Semarang dan Bandung.
+**Preview tanpa akun:** [Buka demo perbandingan harga](https://labalokal.vercel.app/demo) untuk melihat contoh perbandingan di Semarang dan Bandung.
+
+## Akun Demo
+
+Pengguna juga dapat mencoba dashboard LabaLokal menggunakan akun bersama berikut:
+
+| Kredensial | Akses |
+|---|---|
+| **Email** | `demo@laba.test` |
+| **Kata sandi** | `Lokal27!` |
+
+[**Masuk ke Dashboard Demo**](https://labalokal.vercel.app/login)
+
+> **Catatan:** akun ini digunakan bersama oleh pengunjung. Data yang tersimpan dapat dilihat atau berubah akibat aktivitas pengguna lain. Jangan memasukkan informasi pribadi, data usaha sebenarnya, atau kredensial yang sensitif.
 
 ## Fitur utama
 
