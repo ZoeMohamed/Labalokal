@@ -8,11 +8,38 @@ import {
 
 let pool: Pool | null = null;
 
+/** Memeriksa apakah DATABASE_URL sudah diisi dengan URL koneksi yang valid (bukan template contoh). */
+export function getDatabaseConfigError(connectionString: string | undefined): string | null {
+  const trimmed = connectionString?.trim();
+  if (!trimmed) return "DATABASE_URL belum dikonfigurasi.";
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return "Format DATABASE_URL tidak valid. Pastikan memakai URL PostgreSQL Supabase yang benar.";
+  }
+
+  if (
+    parsed.hostname.toUpperCase() === "POOLER_HOST" ||
+    parsed.username === "postgres.PROJECT_REF"
+  ) {
+    return "DATABASE_URL masih berisi template contoh (POOLER_HOST/PROJECT_REF). Ganti dengan connection string transaction pooler Supabase asli di .env.local.";
+  }
+
+  return null;
+}
+
 export function getDbPool(): Pool | null {
   const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
+  if (!connectionString?.trim()) {
     console.warn("DATABASE_URL tidak ditemukan di environment. Menjalankan mode fallback lokal.");
     return null;
+  }
+
+  const configError = getDatabaseConfigError(connectionString);
+  if (configError) {
+    throw new Error(configError);
   }
 
   if (!pool) {

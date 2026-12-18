@@ -3,21 +3,29 @@ import * as fs from "fs";
 import * as path from "path";
 import { COMMODITIES } from "../lib/data/bi-commodities";
 import { BI_REGIONS } from "../lib/data/bi-regions";
+import { getDatabaseConfigError } from "../lib/db/client";
 
-// Load .env.local manually
+// Load .env.local manually for DATABASE_URL and LABALOKAL_DEMO_EMAIL
 const envPath = path.resolve(__dirname, "../.env.local");
-let connectionString = process.env.DATABASE_URL;
-if (!connectionString && fs.existsSync(envPath)) {
+if (fs.existsSync(envPath)) {
   const content = fs.readFileSync(envPath, "utf-8");
-  for (const line of content.split("\n")) {
+  for (const line of content.split(/\r?\n/)) {
     const trimmed = line.trim();
-    if (trimmed.startsWith("DATABASE_URL=")) {
-      connectionString = trimmed.replace("DATABASE_URL=", "").trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    const val = trimmed.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, "");
+    if ((key === "DATABASE_URL" || key === "LABALOKAL_DEMO_EMAIL") && !process.env[key]) {
+      process.env[key] = val;
     }
   }
 }
-if (!connectionString) {
-  console.error("DATABASE_URL tidak ditemukan di .env.local!");
+
+const connectionString = process.env.DATABASE_URL;
+const configError = getDatabaseConfigError(connectionString);
+if (configError) {
+  console.error(`❌ ${configError}`);
   process.exit(1);
 }
 
@@ -137,6 +145,90 @@ const MENUS = [
   },
 ];
 
+async function seedBiRegionPrices(
+  regionId: number,
+  provinceId: number,
+  regencyId: number,
+  daysBack: number,
+): Promise<number> {
+  const today = new Date();
+  const start = new Date(today);
+  start.setDate(start.getDate() - daysBack);
+
+  const mmStart = String(start.getMonth() + 1).padStart(2, "0");
+  const ddStart = String(start.getDate()).padStart(2, "0");
+  const yyyyStart = start.getFullYear();
+
+  const mmEnd = String(today.getMonth() + 1).padStart(2, "0");
+  const ddEnd = String(today.getDate()).padStart(2, "0");
+  const yyyyEnd = today.getFullYear();
+
+  const params = new URLSearchParams({
+    price_type_id: "1",
+    comcat_id: "",
+    province_id: String(provinceId),
+    regency_id: String(regencyId),
+    market_id: "",
+    tipe_laporan: "1",
+    start_date: `${mmStart}/${ddStart}/${yyyyStart}`,
+    end_date: `${mmEnd}/${ddEnd}/${yyyyEnd}`,
+  });
+
+  const biUrl = `https://www.bi.go.id/hargapangan/WebSite/TabelHarga/GetGridDataDaerah?${params.toString()}`;
+  const biRes = await fetch(biUrl, {
+    headers: {
+      "X-Requested-With": "XMLHttpRequest",
+      "User-Agent": "takar-seed/1.0",
+    },
+  });
+
+  const pricePoints: Array<{ commodity: string; date: string; price: number }> = [];
+  if (biRes.ok) {
+    const json = await biRes.json();
+    const rows = json.data || [];
+    for (const row of rows) {
+      const name = (row.name || "").trim();
+      if (!name) continue;
+      for (const [key, val] of Object.entries(row)) {
+        if (typeof key === "string" && key.includes("/")) {
+          const parts = key.split("/");
+          if (parts.length === 3) {
+            const iso = `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+            const cleanVal = String(val).trim().replace(/,/g, "");
+            const num = parseFloat(cleanVal);
+            if (!isNaN(num) && num > 0) {
+              pricePoints.push({ commodity: name, date: iso, price: num });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const CHUNK_SIZE = 150;
+  for (let i = 0; i < pricePoints.length; i += CHUNK_SIZE) {
+    const chunk = pricePoints.slice(i, i + CHUNK_SIZE);
+    const valueClauses: string[] = [];
+    const values: Array<string | number> = [];
+    let pIdx = 1;
+
+    for (const item of chunk) {
+      valueClauses.push(`($${pIdx}, $${pIdx + 3}, $${pIdx + 1}, $${pIdx + 2}, 'bi_hargapangan', false)`);
+      values.push(item.commodity, item.date, item.price, regionId);
+      pIdx += 4;
+    }
+
+    const sql = `
+      INSERT INTO prices (commodity_id, region_id, date, price, source, is_filled)
+      VALUES ${valueClauses.join(", ")}
+      ON CONFLICT (commodity_id, region_id, date) WHERE business_id IS NULL
+      DO UPDATE SET price = EXCLUDED.price;
+    `;
+    await client.query(sql, values);
+  }
+  return pricePoints.length;
+}
+
 async function seed() {
   console.log("Menghubungkan ke Supabase PostgreSQL...");
   await client.connect();
@@ -170,9 +262,34 @@ async function seed() {
   }
 
   const existing = await client.query("select owner_id from businesses where id=$1",[BUSINESS_ID]);
-  const account = process.env.LABALOKAL_DEMO_EMAIL ? await client.query("select id from auth.users where lower(email)=lower($1)",[process.env.LABALOKAL_DEMO_EMAIL]) : null;
+  const demoEmail = process.env.LABALOKAL_DEMO_EMAIL?.trim();
+  const account = demoEmail ? await client.query("select id from auth.users where lower(email)=lower($1)",[demoEmail]) : null;
+  if (demoEmail && !account?.rows[0]?.id) {
+    throw new Error(`Akun dengan email ${demoEmail} belum terdaftar di auth.users. Daftarkan dulu melalui /login.`);
+  }
   const owner = account ? account.rows[0]?.id : existing.rows[0]?.owner_id;
   if (!owner || (existing.rows[0]?.owner_id && existing.rows[0].owner_id !== owner)) throw new Error("Gunakan LABALOKAL_DEMO_EMAIL dari akun pemilik demo yang terdaftar.");
+
+  // Jika akun demo sudah sempat membuka /dashboard sebelum seed dijalankan,
+  // hapus warung placeholder kosong 'Warungku' agar Warung Bu Sri yang dimuat.
+  const hasCashTable = (await client.query<{ exists: string | null }>("select to_regclass('public.cash_entries')::text as exists")).rows[0]?.exists !== null;
+  if (hasCashTable) {
+    await client.query(
+      `delete from businesses b
+       where b.owner_id = $1 and b.id <> $2 and b.name = 'Warungku'
+         and not exists (select 1 from menu_items m where m.business_id = b.id)
+         and not exists (select 1 from cash_entries c where c.business_id = b.id)`,
+      [owner, BUSINESS_ID],
+    );
+  } else {
+    await client.query(
+      `delete from businesses b
+       where b.owner_id = $1 and b.id <> $2 and b.name = 'Warungku'
+         and not exists (select 1 from menu_items m where m.business_id = b.id)`,
+      [owner, BUSINESS_ID],
+    );
+  }
+
   console.log("[3] Menyiapkan Warung Bu Sri...");
   await client.query(`
     INSERT INTO businesses (
@@ -255,89 +372,21 @@ async function seed() {
     }
   }
 
-  console.log("[5] Menarik Data Bank Indonesia (90 Hari)...");
-  const today = new Date();
-  const start = new Date(today);
-  start.setDate(start.getDate() - 90);
+  console.log("[5] Menarik Data Bank Indonesia (Semarang 90 Hari & Bandung 14 Hari)...");
+  const semarangPriceCount = await seedBiRegionPrices(region, 14, 35, 90);
+  console.log(`Berhasil batch insert ${semarangPriceCount} baris harga BI Kota Semarang.`);
 
-  const mmStart = String(start.getMonth() + 1).padStart(2, "0");
-  const ddStart = String(start.getDate()).padStart(2, "0");
-  const yyyyStart = start.getFullYear();
-
-  const mmEnd = String(today.getMonth() + 1).padStart(2, "0");
-  const ddEnd = String(today.getDate()).padStart(2, "0");
-  const yyyyEnd = today.getFullYear();
-
-  const params = new URLSearchParams({
-    price_type_id: "1",
-    comcat_id: "",
-    province_id: "14",
-    regency_id: "35",
-    market_id: "",
-    tipe_laporan: "1",
-    start_date: `${mmStart}/${ddStart}/${yyyyStart}`,
-    end_date: `${mmEnd}/${ddEnd}/${yyyyEnd}`,
-  });
-
-  const biUrl = `https://www.bi.go.id/hargapangan/WebSite/TabelHarga/GetGridDataDaerah?${params.toString()}`;
-  const biRes = await fetch(biUrl, {
-    headers: {
-      "X-Requested-With": "XMLHttpRequest",
-      "User-Agent": "takar-seed/1.0",
-    },
-  });
-
-  const pricePoints: Array<{ commodity: string; date: string; price: number }> = [];
-
-  if (biRes.ok) {
-    const json = await biRes.json();
-    const rows = json.data || [];
-
-    for (const row of rows) {
-      const name = (row.name || "").trim();
-      if (!name) continue;
-
-      for (const [key, val] of Object.entries(row)) {
-        if (typeof key === "string" && key.includes("/")) {
-          const parts = key.split("/");
-          if (parts.length === 3) {
-            const iso = `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
-            const cleanVal = String(val).trim().replace(/,/g, "");
-            const num = parseFloat(cleanVal);
-            if (!isNaN(num) && num > 0) {
-              pricePoints.push({ commodity: name, date: iso, price: num });
-            }
-          }
-        }
-      }
+  const bandungRow = await client.query<{ id: number }>(
+    "SELECT id FROM regions WHERE bi_province_id = 12 AND bi_regency_id = 27 LIMIT 1",
+  );
+  if (bandungRow.rows[0]?.id) {
+    try {
+      const bandungPriceCount = await seedBiRegionPrices(bandungRow.rows[0].id, 12, 27, 14);
+      console.log(`Berhasil batch insert ${bandungPriceCount} baris harga BI Kota Bandung.`);
+    } catch (err) {
+      console.warn("Peringatan: gagal menarik harga BI Kota Bandung, lanjut tanpa Bandung:", err instanceof Error ? err.message : err);
     }
   }
-
-  console.log(`Ditemukan ${pricePoints.length} titik harga. Melakukan Batch Insert ke Supabase...`);
-
-  // Bulk insert in chunks of 150
-  const CHUNK_SIZE = 150;
-  for (let i = 0; i < pricePoints.length; i += CHUNK_SIZE) {
-    const chunk = pricePoints.slice(i, i + CHUNK_SIZE);
-    const valueClauses: string[] = [];
-    const values: Array<string | number> = [];
-    let pIdx = 1;
-
-    for (const item of chunk) {
-      valueClauses.push(`($${pIdx}, $${pIdx+3}, $${pIdx + 1}, $${pIdx + 2}, 'bi_hargapangan', false)`);
-      values.push(item.commodity, item.date, item.price, region);
-      pIdx += 4;
-    }
-
-    const sql = `
-      INSERT INTO prices (commodity_id, region_id, date, price, source, is_filled)
-      VALUES ${valueClauses.join(", ")}
-      ON CONFLICT (commodity_id, region_id, date) WHERE business_id IS NULL
-      DO UPDATE SET price = EXCLUDED.price;
-    `;
-    await client.query(sql, values);
-  }
-  console.log(`Berhasil batch insert ${pricePoints.length} baris harga BI.`);
 
   // [6] Snapshot 30 hari untuk riwayat untung (ProfitHistory)
   console.log("[6] Menghitung & Menyimpan Snapshot Margin 30 Hari Terakhir...");
@@ -393,7 +442,98 @@ async function seed() {
   await client.query(`
     INSERT INTO ingest_runs (target_date, region_count, rows_upserted, status, message)
     VALUES ($1, 1, $2, 'ok', 'Seed awal 90 hari harga BI Kota Semarang berhasil');
-  `, [dates[0] || '2026-09-11', pricePoints.length]);
+  `, [dates[0] || tanggalJakarta, semarangPriceCount]);
+
+  // [8] Contoh transaksi Buku Kas (jika tabel cash_entries sudah dimigrasi)
+  if (hasCashTable) {
+    console.log("[8] Menyiapkan Contoh Transaksi Buku Kas...");
+    const snapRes = await client.query<{ menu_item_id: string; hpp: string }>(
+      `select distinct on (menu_item_id) menu_item_id, hpp
+       from margin_snapshots
+       where menu_item_id = any($1::uuid[])
+       order by menu_item_id, date desc`,
+      [MENUS.map((m) => m.id)],
+    );
+    const hppMap = new Map(snapRes.rows.map((r) => [r.menu_item_id, Math.round(Number(r.hpp))]));
+
+    const daysAgo = (offset: number) => {
+      const d = new Date(tanggalJakarta + "T12:00:00Z");
+      d.setUTCDate(d.getUTCDate() - offset);
+      return d.toISOString().slice(0, 10);
+    };
+
+    const sampleCash = [
+      {
+        requestId: "10000000-0000-4000-8000-000000000001",
+        date: daysAgo(2),
+        kind: "sale",
+        label: "Ayam Geprek Sambal Korek",
+        menuId: MENUS[0].id,
+        channel: "langsung",
+        qty: 12,
+        price: 18000,
+        cost: hppMap.get(MENUS[0].id) ?? 13600,
+        fee: 0,
+      },
+      {
+        requestId: "10000000-0000-4000-8000-000000000002",
+        date: daysAgo(1),
+        kind: "sale",
+        label: "Ayam Geprek Sambal Korek",
+        menuId: MENUS[0].id,
+        channel: "antar",
+        qty: 8,
+        price: 21000,
+        cost: hppMap.get(MENUS[0].id) ?? 13600,
+        fee: 20,
+      },
+      {
+        requestId: "10000000-0000-4000-8000-000000000003",
+        date: daysAgo(1),
+        kind: "sale",
+        label: "Es Teh Manis Jumbo",
+        menuId: MENUS[5].id,
+        channel: "langsung",
+        qty: 15,
+        price: 5000,
+        cost: hppMap.get(MENUS[5].id) ?? 1600,
+        fee: 0,
+      },
+      {
+        requestId: "10000000-0000-4000-8000-000000000004",
+        date: daysAgo(0),
+        kind: "expense",
+        label: "Isi ulang gas elpiji 3 kg",
+        menuId: null,
+        channel: "langsung",
+        qty: 1,
+        price: 22000,
+        cost: 0,
+        fee: 0,
+      },
+    ];
+
+    for (const entry of sampleCash) {
+      await client.query(
+        `insert into cash_entries (business_id, request_id, entry_date, kind, label, menu_id, channel, quantity, unit_price, unit_cost, fee_pct)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         on conflict (business_id, request_id) do nothing`,
+        [
+          BUSINESS_ID,
+          entry.requestId,
+          entry.date,
+          entry.kind,
+          entry.label,
+          entry.menuId,
+          entry.channel,
+          entry.qty,
+          entry.price,
+          entry.cost,
+          entry.fee,
+        ],
+      );
+    }
+  }
 
   console.log("✅ SELESAI SEED DATABASE SUPABASE DENGAN SEMPURNA!");
   await client.end();

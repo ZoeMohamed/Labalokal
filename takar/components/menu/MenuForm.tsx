@@ -13,6 +13,8 @@ import {
   type BarisBiayaForm,
 } from "./BiayaTambahanForm";
 import { rowDariBahan, type IngredientRow } from "./bahan-form-types";
+import { ResepAiPanel } from "./ResepAiPanel";
+import { defaultHargaBelanjaForDraft, type RecipeDraftResult } from "@/lib/ai/resep-draft";
 import { hitungHargaPerDasar, hitungTakaran } from "@/lib/bahan/takaran";
 import { siapkanBiayaTetap, type BiayaTetapTersimpan } from "@/lib/biaya";
 import type { BahanTersedia, HasilCari } from "@/lib/bahan/cari";
@@ -138,6 +140,50 @@ export function MenuForm({
     }]);
   }
 
+  function terapkanDrafResep(draft: NonNullable<RecipeDraftResult["draft"]>) {
+    setFormError(null);
+    setRowErrors({});
+    setCostErrors({});
+    if (draft.menuName) setName(draft.menuName);
+    if (draft.sellPrice !== null) setSellPrice(draft.sellPrice);
+    if (draft.batchYield !== null) setBatchYield(draft.batchYield);
+
+    const stamp = Date.now();
+    setRows(
+      draft.ingredients.map((item, idx) => ({
+        key: `ai-${stamp}-${idx}`,
+        bahan: item.bahan,
+        name: item.name,
+        satuanDasar: item.satuanDasar,
+        pemakaian: item.pemakaian,
+        harga: item.harga,
+        sumberHarga: item.sumberHarga,
+        tanggalHarga: item.tanggalHarga,
+        catatan: item.catatan,
+        hargaBelanja:
+          item.bahan.jenis === "baru" || item.harga === null
+            ? defaultHargaBelanjaForDraft(item.satuanDasar, item.pemakaian)
+            : undefined,
+      })),
+    );
+
+    if (draft.fixedCosts.length > 0) {
+      setCostRows(
+        draft.fixedCosts.map((fc, idx) => ({
+          key: `biaya-ai-${stamp}-${idx}`,
+          label: fc.label,
+          mode: "per_porsi",
+          amount: fc.amount,
+          packPrice: "",
+          packQty: "",
+          usageQty: 1,
+          usageOpen: false,
+          isEstimated: false,
+        })),
+      );
+    }
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
@@ -212,6 +258,8 @@ export function MenuForm({
       <section className="bg-white p-6 sm:p-8 brutal-card">
         <h1 className="font-heading text-3xl font-extrabold sm:text-4xl">{edit ? "Ubah resep menu" : "Tambah menu"}</h1>
       </section>
+
+      {!edit && <ResepAiPanel onApply={terapkanDrafResep} />}
 
       <form onSubmit={handleSubmit} className="relative space-y-6 bg-cream-surface p-6 sm:p-8 brutal-card">
         <div className="grid gap-4 sm:grid-cols-2">

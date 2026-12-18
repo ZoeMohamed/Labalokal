@@ -22,7 +22,9 @@
     "test:rupiah": "tsx tests/uji-rupiah.ts",
     "test:onboarding": "tsx tests/uji-onboarding.ts",
     "test:kas": "tsx tests/uji-kas.ts",
-    "test": "npm run test:margin && npm run test:time && npm run test:bahan && npm run test:biaya && npm run test:prioritas && npm run test:ocr && npm run test:bi && npm run test:rupiah && npm run test:onboarding && npm run test:kas && tsx tests/uji-kompetitor.ts"
+    "test:resep-ai": "tsx tests/uji-resep-ai.ts",
+    "test:kompetitor": "tsx tests/uji-kompetitor.ts",
+    "test": "npm run test:margin && npm run test:time && npm run test:bahan && npm run test:biaya && npm run test:prioritas && npm run test:ocr && npm run test:bi && npm run test:rupiah && npm run test:onboarding && npm run test:kas && npm run test:resep-ai && npm run test:kompetitor"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

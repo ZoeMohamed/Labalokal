@@ -94,6 +94,7 @@ export interface GeminiCallParams {
   prompt: string;
   imageBase64?: string;
   mimeType?: string;
+  cacheKind?: string;
   responseSchema?: Record<string, unknown>;
   validateResponse?: (data: unknown) => boolean;
 }
@@ -115,12 +116,14 @@ export async function callGeminiVisionWithFallback(
   const apiKey = process.env.GEMINI_API_KEY_NEXT?.trim() || process.env.GEMINI_API_KEY?.trim();
   const startTime = Date.now();
 
+  const cacheKind = params.cacheKind || "nota_ocr";
+
   // Hitung hash input untuk ai_cache
   const inputToHash = `${params.prompt}:${params.imageBase64 || ""}`;
   const inputHash = hashInput(inputToHash);
 
   // 1. Cek cache (NFR-19 & FR-40: demo tidak boleh bergantung API live)
-  const cachedData = await getCachedAiResult("nota_ocr", inputHash);
+  const cachedData = await getCachedAiResult(cacheKind, inputHash);
   if (cachedData) {
     return {
       success: true,
@@ -241,7 +244,7 @@ export async function callGeminiVisionWithFallback(
       }
 
       // Simpan ke cache
-      await setCachedAiResult("nota_ocr", inputHash, parsedData);
+      await setCachedAiResult(cacheKind, inputHash, parsedData);
 
       return {
         success: true,
