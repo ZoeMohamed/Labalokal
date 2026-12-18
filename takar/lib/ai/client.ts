@@ -4,8 +4,9 @@ import { queryDb } from "../db/client";
 // Rantai fallback model sesuai docs/02-ARCHITECTURE.md & docs/10-AI-VALIDATION.md
 // Jika model sibuk (503), kuota habis (429), atau pensiun (404), lanjut ke model berikutnya.
 export const GEMINI_MODELS = [
-  "gemini-3.6-flash",
+  "gemini-flash-lite-latest",
   "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
 ] as const;
 
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -15,7 +16,7 @@ const memoryAiCache = new Map<string, { output: unknown; timestamp: number }>();
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_MEMORY_CACHE_ENTRIES = 200;
 const OVERALL_DEADLINE_MS = 28_000;
-const ATTEMPT_TIMEOUT_MS = 12_000;
+const ATTEMPT_TIMEOUT_MS = 10_000;
 
 interface GeminiApiResponse {
   candidates?: Array<{
@@ -258,6 +259,8 @@ export async function callGeminiVisionWithFallback(
         const isTimeout = err instanceof Error && err.name === "AbortError";
         lastError = `[${model}] ${isTimeout ? "Timeout" : message}`;
         console.warn(`Error saat memanggil ${model}:`, message);
+        // Bila model timeout, langsung pindah ke model cadangan tanpa membuang kuota waktu.
+        if (isTimeout) break;
         if (attempt === 0 && Date.now() - startTime < OVERALL_DEADLINE_MS - 750) {
           await new Promise((resolve) => setTimeout(resolve, 500 + Math.floor(Math.random() * 250)));
           continue;

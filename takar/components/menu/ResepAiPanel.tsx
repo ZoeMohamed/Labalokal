@@ -47,7 +47,19 @@ export function ResepAiPanel({
         method: "POST",
         ...requestInit,
       });
-      const result = (await response.json()) as RecipeDraftResult;
+      const rawBody = await response.text();
+      let result: RecipeDraftResult | null = null;
+      try {
+        result = JSON.parse(rawBody) as RecipeDraftResult;
+      } catch {
+        result = null;
+      }
+      if (!result) {
+        setError(
+          `Server belum mengembalikan hasil bacaan (HTTP ${response.status}). Muat ulang halaman atau isi bahan manual di bawah.`,
+        );
+        return;
+      }
       if (!response.ok || !result.success || !result.draft) {
         setError(result.error || fallbackError);
         return;

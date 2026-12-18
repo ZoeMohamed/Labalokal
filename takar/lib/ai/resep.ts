@@ -73,6 +73,7 @@ async function runRecipeGeminiCall(
   });
 
   if (!aiRes.success || !aiRes.data) {
+    console.error("[parse-resep] Gagal memanggil Gemini:", aiRes.error);
     return {
       success: false,
       warnings: [],
