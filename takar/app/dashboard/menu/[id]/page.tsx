@@ -37,9 +37,9 @@ export default async function MenuDetailPage({
   const driver = menu.driverNote;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       {/* Navigation Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-4">
         <div className="flex items-center gap-2">
           <Link
             href="/dashboard"
@@ -78,7 +78,7 @@ export default async function MenuDetailPage({
               {menu.name}
             </h1>
           </div>
-          <div className="money-panel min-w-0 bg-cream p-5 brutal-border-2">
+          <div className="money-panel min-w-0 rounded-xl bg-brand-tint p-5">
             <span className="block font-mono text-xs font-bold uppercase text-ink/70">
               Sisa setelah modal per porsi
             </span>
@@ -106,8 +106,9 @@ export default async function MenuDetailPage({
         <HargaLokasi komisi={query.komisi && /^([0-9]|[12][0-9]|3[0-5])$/.test(query.komisi) ? Number(query.komisi) : 20} menu={menu} regionId={profile.region_id} pilihan={typeof query.wilayah === "string" ? query.wilayah : undefined} />
       </Suspense>
 
-      <section className="brutal-card bg-white p-6 sm:p-8">
-        <h2 className="font-heading text-2xl font-bold">Perubahan biaya bahan per porsi</h2>
+      <section className="insight-card p-6 sm:p-8">
+        <p className="eyebrow">ANALISIS PENYEBAB</p>
+        <h2 className="mt-2 font-heading text-2xl font-bold tracking-tight">Bahan mana yang paling menekan untung?</h2>
         {driver ? (
           <dl className="mt-4 divide-y divide-ink/15">
             <div className="flex flex-wrap justify-between gap-2 py-2">
@@ -129,13 +130,13 @@ export default async function MenuDetailPage({
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Ingredients Table */}
         <section className="bg-white p-6 brutal-card lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between border-b-2 border-dashed border-ink pb-4">
+          <div className="mb-4 flex items-center justify-between border-b border-ink/10 pb-4">
             <div>
               <h2 className="font-heading text-2xl font-extrabold">
                 Rincian modal per porsi
               </h2>
             </div>
-            <span className="bg-cream p-1.5 font-mono text-xs font-bold border border-ink">
+            <span className="rounded-full bg-cream px-3 py-1.5 font-mono text-xs font-semibold text-ink/70">
               Total: {formatRupiah(modal)}
             </span>
           </div>
@@ -164,9 +165,7 @@ export default async function MenuDetailPage({
               return (
                 <div
                   key={item.name}
-                  className={`flex flex-col justify-between gap-2 p-3 brutal-border-2 sm:flex-row ${
-                    index === 0 ? "bg-brand-tint" : item.source === "PERKIRAAN" ? "bg-cream" : "bg-white"
-                  }`}
+                  className="flex flex-col justify-between gap-2 border-b border-ink/10 py-3 last:border-b-0 sm:flex-row"
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -200,7 +199,7 @@ export default async function MenuDetailPage({
             })}
           </div>
 
-          <div className="mt-4 flex flex-wrap justify-between gap-2 border-t-2 border-ink pt-3 font-mono font-bold">
+          <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-ink/15 pt-4 font-mono font-bold">
             <span>TOTAL MODAL SEKARANG:</span>
             <span className="text-brand-green text-lg">
               {formatRupiah(modal)}
@@ -290,7 +289,7 @@ function DynamicProfitHistory({
       </div>
 
       <div className="overflow-x-auto">
-        <div className="relative h-48 sm:h-64 bg-cream p-4 brutal-border-2">
+        <div className="relative h-48 rounded-xl border border-ink/10 bg-cream p-4 sm:h-64">
           <svg
             className="relative h-full w-full"
             viewBox={`0 0 ${width} ${height}`}

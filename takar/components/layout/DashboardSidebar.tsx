@@ -2,38 +2,41 @@
 
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import {
-  House,
   BookOpen,
+  House,
+  MapPin,
+  Plus,
+  ReceiptText,
+  Settings,
+  SlidersHorizontal,
   Store,
   Utensils,
-  CirclePlus,
-  ReceiptText,
-  SlidersHorizontal,
-  Settings,
-  MapPin,
 } from "lucide-react";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const links = [
-  ["Beranda", "/dashboard", House],
-  ["Buku kas", "/dashboard/kas", BookOpen],
-  ["Etalase", "/dashboard/etalase", Store],
-  ["Daftar Menu", "/dashboard/menu", Utensils],
-  ["Tambah Menu", "/dashboard/menu/tambah", CirclePlus],
-  ["Catat Nota Belanja", "/dashboard/belanja", ReceiptText],
-  ["Coba Perubahan Harga", "/dashboard/simulator", SlidersHorizontal],
-  ["Pengaturan Warung", "/dashboard/pengaturan", Settings],
+const groups = [
+  {
+    label: "RUANG KERJA",
+    links: [
+      ["Beranda", "/dashboard", House],
+      ["Daftar menu", "/dashboard/menu", Utensils],
+      ["Buku kas", "/dashboard/kas", BookOpen],
+    ],
+  },
+  {
+    label: "PENGELOLAAN",
+    links: [
+      ["Etalase WhatsApp", "/dashboard/etalase", Store],
+      ["Catat nota belanja", "/dashboard/belanja", ReceiptText],
+      ["Simulator harga", "/dashboard/simulator", SlidersHorizontal],
+    ],
+  },
 ] as const;
 
 function isActiveRoute(pathname: string, href: string) {
   if (href === "/dashboard") return pathname === href;
-  if (href === "/dashboard/menu")
-    return (
-      pathname === href ||
-      (pathname.startsWith(`${href}/`) && pathname !== "/dashboard/menu/tambah")
-    );
+  if (href === "/dashboard/menu") return pathname.startsWith("/dashboard/menu");
   return pathname === href;
 }
 
@@ -59,51 +62,87 @@ export function DashboardSidebar({
   const pathname = usePathname();
 
   return (
-    <aside aria-label="Navigasi dan profil warung" className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r border-ink/15 bg-white px-4 py-6 md:flex lg:w-64">
-      <Link href="/dashboard" className="mb-7 block px-3 py-2">
+    <aside
+      aria-label="Navigasi dan profil warung"
+      className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-ink/10 bg-cream-surface px-4 py-6 md:flex lg:w-64"
+    >
+      <Link href="/dashboard" className="mb-8 block px-3 py-2">
         <BrandLogo />
       </Link>
-      <nav className="grid gap-1" aria-label="Navigasi utama">
-        {links.map(([label, href, Icon]) => {
-          const active = isActiveRoute(pathname, href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              prefetch={false}
-              data-tour={
-                href === "/dashboard/pengaturan" ? "nav-settings" : undefined
-              }
-              aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${active ? "bg-accent-green text-white" : "text-ink/80 hover:bg-cream"}`}
-            >
-              <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-              {label}
-              {label === "Beranda" && criticalCount > 0 && (
-                <span className="ms-auto rounded bg-warning-yellow px-1.5 text-xs text-ink">
-                  {criticalCount}
-                </span>
-              )}
-              {label === "Daftar Menu" && (
-                <span className="ms-auto tabular-nums">{menuCount}</span>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="mt-auto pt-8">
-        <div className="rounded-lg bg-cream p-4">
-          <p className="break-words font-heading font-bold">{businessName}</p>
-          <p className="mt-1 flex items-center gap-1.5 text-sm">
-            <MapPin size={15} aria-hidden="true" />
-            {regionName}
-          </p>
-          <div className="mt-3 border-t border-ink/15 pt-3 text-xs leading-relaxed text-ink/70">
-            Harga pasar {priceDateText ?? "belum tersedia"}
-            {priceStale && " · perlu diperbarui"}
-            <br />
-            Diperbarui {lastSyncText}
+
+      <nav className="flex-1 space-y-7" aria-label="Navigasi utama">
+        {groups.map((group) => (
+          <div key={group.label}>
+            <p className="mb-2 px-3 text-[10px] font-bold tracking-[.14em] text-ink/40">
+              {group.label}
+            </p>
+            <div className="grid gap-1">
+              {group.links.map(([label, href, Icon]) => {
+                const active = isActiveRoute(pathname, href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    prefetch={false}
+                    aria-current={active ? "page" : undefined}
+                    className={
+                      "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors " +
+                      (active
+                        ? "bg-brand-tint text-brand-green"
+                        : "text-ink/70 hover:bg-cream hover:text-ink")
+                    }
+                  >
+                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">{label}</span>
+                    {label === "Beranda" && criticalCount > 0 && (
+                      <span className="rounded-full bg-warning-yellow px-2 py-0.5 text-[11px] font-semibold text-ink">
+                        {criticalCount}
+                      </span>
+                    )}
+                    {label === "Daftar menu" && (
+                      <span className="text-xs tabular-nums text-ink/45">{menuCount}</span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
           </div>
+        ))}
+      </nav>
+
+      <Link href="/dashboard/menu/tambah" className="action-primary mt-6 w-full justify-start px-3">
+        <Plus size={17} aria-hidden="true" />
+        Tambah menu
+      </Link>
+
+      <div className="mt-5">
+        <Link
+          href="/dashboard/pengaturan"
+          data-tour="nav-settings"
+          aria-current={pathname === "/dashboard/pengaturan" ? "page" : undefined}
+          className={
+            "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors " +
+            (pathname === "/dashboard/pengaturan"
+              ? "bg-brand-tint text-brand-green"
+              : "text-ink/65 hover:bg-cream hover:text-ink")
+          }
+        >
+          <Settings size={18} strokeWidth={1.8} aria-hidden="true" />
+          Pengaturan warung
+        </Link>
+      </div>
+
+      <div className="sidebar-business-card mt-6">
+        <p className="break-words text-sm font-semibold">{businessName}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-ink/65">
+          <MapPin size={13} aria-hidden="true" />
+          {regionName}
+        </p>
+        <div className="mt-3 border-t border-ink/10 pt-3 text-[11px] leading-relaxed text-ink/55">
+          Harga pasar {priceDateText ?? "belum tersedia"}
+          {priceStale && " · perlu diperbarui"}
+          <br />
+          Diperbarui {lastSyncText}
         </div>
       </div>
     </aside>

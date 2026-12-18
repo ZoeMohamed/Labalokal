@@ -1,5 +1,5 @@
+import { ArrowUpRight, Plus, ReceiptText, Store } from "lucide-react";
 import { tahapPanduan } from "@/lib/onboarding";
-import { Store, ReceiptText } from "lucide-react";
 import { RingkasanKas } from "@/components/kas/RingkasanKas";
 import Link from "next/link";
 import type { Menu } from "@/types/menu";
@@ -35,122 +35,156 @@ export function DashboardHome({
     activeMenus.reduce((total, menu) => total + menu.profit, 0) /
       (activeMenus.length || 1),
   );
-
   const formattedDate = tanggalIndonesia(latestDate);
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-            Beranda warung
-          </h1>
-          <p className="mt-1 text-sm text-ink/70">
-            {businessName} · {regionName}
+      <header className="page-intro">
+        <div className="min-w-0">
+          <p className="eyebrow">RINGKASAN WARUNG</p>
+          <h1>Selamat datang, {businessName}.</h1>
+          <p>{regionName} · Pantau perubahan modal dan keuntungan menu harianmu.</p>
+          <p className="mt-2 flex items-center gap-2 text-xs">
+            <span className="inline-block h-2 w-2 rounded-full bg-accent-green" aria-hidden="true" />
+            {latestDate
+              ? "Harga pasar " + formattedDate
+              : "Harga pasar belum tersedia"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/dashboard/etalase" className="action-secondary">
             <Store size={16} aria-hidden="true" />
-            Kelola etalase
+            Etalase
           </Link>
-          <Link
-            href="/dashboard/kas#catat-transaksi"
-            className="action-primary"
-          >
+          <Link href="/dashboard/kas#catat-transaksi" className="action-primary">
             <ReceiptText size={16} aria-hidden="true" />
             Catat transaksi
           </Link>
         </div>
       </header>
-      {guideStep && <section aria-labelledby="lanjut-panduan" className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-accent-green/30 bg-brand-tint p-5">
-        <div>
-          <p className="text-sm font-semibold text-brand-green">Panduan awal · Langkah {guideStep} dari {tahapPanduan.length}</p>
-          <h2 id="lanjut-panduan" className="mt-1 font-heading text-xl font-bold">{tahapPanduan[guideStep - 1].judul}</h2>
-        </div>
-        <Link href="/dashboard/panduan" className="action-primary">{guideStep === 1 ? "Mulai panduan" : "Lanjutkan panduan"}</Link>
-      </section>}
-      <RingkasanKas showLink />
+
+      {guideStep && (
+        <section aria-labelledby="lanjut-panduan" className="guide-panel">
+          <div>
+            <p className="eyebrow">LANGKAH AWAL · {guideStep} DARI {tahapPanduan.length}</p>
+            <h2 id="lanjut-panduan" className="mt-1 text-lg font-semibold tracking-tight">
+              {tahapPanduan[guideStep - 1].judul}
+            </h2>
+          </div>
+          <Link href="/dashboard/panduan" className="action-secondary">
+            {guideStep === 1 ? "Mulai panduan" : "Lanjutkan panduan"}
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+        </section>
+      )}
+
       <section
         data-tour="dashboard-summary"
-        className="brutal-card bg-white p-5 sm:p-6"
+        className={
+          "dashboard-focus " +
+          (criticalMenus.length > 0 ? "dashboard-focus--warning" : "dashboard-focus--calm")
+        }
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-heading text-xl font-bold">Kesehatan menu</h2>
-          <p className="text-xs text-ink/70">
-            {latestDate
-              ? `Harga pasar ${regionName} · ${formattedDate}`
-              : "Harga pasar belum tersedia"}
+        <div>
+          <p className="eyebrow">
+            {criticalMenus.length > 0 ? "PERLU KAMU PERIKSA" : "KONDISI WARUNG"}
+          </p>
+          <h2>
+            {criticalMenus.length > 0
+              ? criticalMenus.length + " menu perlu diperhatikan."
+              : activeCount > 0
+                ? "Belum ada menu yang perlu diperiksa."
+                : "Mulai dengan menambahkan menu pertamamu."}
+          </h2>
+          <p>
+            {criticalMenus.length > 0
+              ? "Lihat menu dengan untung paling tipis lebih dulu. Periksa bahan yang paling besar pengaruhnya."
+              : activeCount > 0
+                ? "Kami akan menampilkan peringatan di sini saat perubahan harga mulai memengaruhi keuntungan."
+                : "Masukkan resep dan harga jual untuk mulai menghitung modal per porsi."}
           </p>
         </div>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
-          <Metric label="Menu aktif" value={String(activeCount)} />
-          <Metric
-            label="Untung rata-rata per porsi"
-            value={formatRupiah(avgProfit)}
-          />
-          <Metric
-            label="Menu bermargin tipis atau rugi"
-            value={String(criticalMenus.length)}
-          />
-        </dl>
+        <Link href={activeCount > 0 ? "/dashboard/menu" : "/dashboard/menu/tambah"} className="action-secondary shrink-0">
+          {activeCount > 0 ? "Lihat daftar menu" : "Tambah menu"}
+          <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
       </section>
+
+      <section aria-label="Ringkasan kondisi usaha" className="grid gap-4 sm:grid-cols-3 sm:gap-6">
+        <Metric label="Menu aktif" value={String(activeCount)} detail="Menu yang sedang dijual" />
+        <Metric label="Untung rata-rata" value={formatRupiah(avgProfit)} detail="Per porsi, sebelum biaya bulanan" />
+        <Metric label="Menu perlu dicek" value={String(criticalMenus.length)} detail="Untung tipis atau sedang rugi" />
+      </section>
+
       <section data-tour="dashboard-alerts">
         <SectionTitle
           title="Peringatan warung"
-          note={
-            alerts.length > 0
-              ? "Paling mendesak di atas · maksimal tiga sehari"
-              : ""
-          }
+          note={alerts.length > 0 ? "Yang paling mendesak ditampilkan lebih dulu." : "Kabar penting tentang perubahan bahan dan keuntungan."}
         />
         <AlertInbox alerts={alerts} />
       </section>
 
       <section data-tour="dashboard-menus">
         <SectionTitle
-          title="Daftar menu"
-          note="Perkiraan dampak uang mingguan terbesar ditampilkan lebih dulu."
-          action={activeCount > 0 &&
-            <Link
-              href="/dashboard/menu/tambah"
-              className="action-primary"
-            >
-              + Tambah Menu Baru
+          title="Menu yang dipantau"
+          note="Diurutkan sesuai dampak perubahan harga terhadap keuntungan."
+          action={
+            <Link href="/dashboard/menu/tambah" className="action-secondary">
+              <Plus size={16} aria-hidden="true" />
+              Tambah menu
             </Link>
           }
         />
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3">
           {activeMenus.length > 0 ? (
             activeMenus.map((menu) => <MenuCard key={menu.id} menu={menu} />)
           ) : (
-            <div className="col-span-full bg-white p-6 text-center brutal-card">
-              <h3 className="font-heading text-xl font-extrabold">
+            <div className="rounded-xl border border-dashed border-ink/20 bg-white/60 px-6 py-10 text-center">
+              <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-brand-tint text-brand-green">
+                <Store size={20} aria-hidden="true" />
+              </div>
+              <h3 className="mt-3 text-lg font-semibold tracking-tight">
                 Belum ada menu yang dihitung
               </h3>
-              <p className="mx-auto mt-2 max-w-lg text-sm text-ink/70">
-                Isi resep dan harga jual untuk melihat modal per porsi.
+              <p className="mx-auto mt-1 max-w-lg text-sm leading-relaxed text-ink/70">
+                Isi resep dan harga jual untuk melihat modal serta keuntungan per porsi.
               </p>
-              <Link
-                href="/dashboard/menu/tambah"
-                className="action-primary mt-4"
-              >
-                Tambah Menu Pertama
+              <Link href="/dashboard/menu/tambah" className="action-primary mt-4">
+                <Plus size={16} aria-hidden="true" />
+                Tambah menu pertama
               </Link>
             </div>
           )}
         </div>
+        {activeMenus.length > 0 && (
+          <p className="mt-3 text-xs leading-relaxed text-ink/65">
+            Angka untung belum dikurangi sewa tempat, listrik bulanan, dan gaji pemilik.
+          </p>
+        )}
+      </section>
+
+      <section aria-label="Ringkasan kas warung">
+        <RingkasanKas showLink />
       </section>
     </div>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+}) {
   return (
-    <div className="flex justify-between gap-2 border-t border-ink/15 pt-3 sm:block">
-      <dt className="text-sm text-ink/70">{label}</dt>
-      <dd className="font-heading text-xl font-bold tabular-nums">{value}</dd>
-    </div>
+    <dl className="metric-tile">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+      <dd className="mt-1 text-xs font-normal tracking-normal text-ink/60">{detail}</dd>
+    </dl>
   );
 }
 
@@ -164,12 +198,10 @@ function SectionTitle({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="section-heading">
       <div>
-        <h2 className="font-heading text-2xl font-extrabold sm:text-3xl">
-          {title}
-        </h2>
-        {note && <p className="text-xs text-ink/70 sm:text-sm">{note}</p>}
+        <h2>{title}</h2>
+        {note && <p>{note}</p>}
       </div>
       {action}
     </div>

@@ -56,7 +56,7 @@ export async function RingkasanKas({
             ["Omzet", "gross"],
             ["Komisi", "fees"],
             ["Pengeluaran", "expense"],
-            ["Sisa setelah HPP dan komisi", "margin"],
+            ["Sisa setelah modal dan komisi", "margin"],
           ] as const
         ).map(([label, key]) => (
           <div key={key} className="min-w-0">

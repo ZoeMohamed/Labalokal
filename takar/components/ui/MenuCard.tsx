@@ -1,79 +1,72 @@
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import type { Menu } from "@/types/menu";
 import { formatRupiah } from "@/lib/formatRupiah";
-import { statusClass, statusLabel } from "@/lib/utils";
+import { statusLabel } from "@/lib/utils";
 
-export function MenuCard({ menu, heading: Heading = "h3" }: { menu: Menu; heading?: "h2" | "h3" }) {
+export function MenuCard({
+  menu,
+  heading: Heading = "h3",
+}: {
+  menu: Menu;
+  heading?: "h2" | "h3";
+}) {
+  const isLoss = menu.status === "rugi";
+  const isThin = menu.status === "tipis";
+  const isPaused = menu.status === "diistirahatkan";
+  const statusTone = isLoss
+    ? "status-tag status-tag--loss"
+    : isThin
+      ? "status-tag status-tag--warning"
+      : "status-tag status-tag--quiet";
+  const profitTone = isLoss
+    ? "text-critical-red"
+    : isThin
+      ? "text-warning-ink"
+      : "text-ink";
+  const barTone = isLoss
+    ? "bg-critical-red"
+    : isThin
+      ? "bg-warning-ink"
+      : "bg-ink/50";
+
   return (
     <Link
-      href={`/dashboard/menu/${menu.id}`}
+      href={"/dashboard/menu/" + menu.id}
       prefetch={false}
-      className="block min-w-0 cursor-pointer bg-white p-5 brutal-card"
+      className="menu-row group min-w-0"
+      aria-label={menu.name + ", untung " + formatRupiah(menu.profit) + " per porsi"}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <span
-          className={`px-2.5 py-0.5 text-xs font-heading font-extrabold brutal-border-2 ${statusClass(menu.status)}`}
-        >
-          {statusLabel(menu.status)} ({menu.profitRate.toLocaleString("id-ID")}%)
-        </span>
-        <span className="font-mono text-[11px] text-ink/60">
-          Harga: {formatRupiah(menu.price)}
-        </span>
-      </div>
-      <Heading className="mt-2 font-heading text-xl font-extrabold">{menu.name}</Heading>
-
-      {/* FR-22 — penanda ketiga: panjang bar proporsional.
-          Hilangkan seluruh warna dari layar, keadaan menu harus tetap terbaca
-          dari label teks, panjang bar, dan angka rupiah. */}
-      <div
-        className="mt-2 h-2 w-full overflow-hidden bg-ink/10 brutal-border"
-        role="img"
-        aria-label={`Untung ${menu.profitRate} dari tiap seratus rupiah penjualan`}
-      >
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Heading className="menu-row-title">{menu.name}</Heading>
+          <span className={statusTone}>
+            {statusLabel(menu.status)}
+            {!isPaused && " · " + menu.profitRate.toLocaleString("id-ID") + "%"}
+          </span>
+        </div>
+        <p className="menu-row-note">
+          {menu.driver ? "Bahan paling berpengaruh: " + menu.driver : "Belum ada bahan utama yang tercatat"}
+        </p>
         <div
-          className="h-full bg-accent-green"
-          style={{ width: `${Math.max(0, Math.min(100, menu.profitRate))}%` }}
-        />
-      </div>
-      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-cream p-3 brutal-border-2">
-        <div>
-          <span className="font-mono text-[11px] uppercase text-ink/70">
-            Untung per porsi:
-          </span>
-          <div
-            className={`font-mono text-2xl font-bold ${
-              menu.status === "sehat"
-                ? "text-accent-green"
-                : menu.status === "diistirahatkan"
-                  ? "text-ink/60"
-                  : menu.status === "tipis" ? "text-warning-ink" : "text-critical-red"
-            }`}
-          >
-            {formatRupiah(menu.profit)}
-          </div>
-        </div>
-        <div className="text-right">
-          <span className="font-mono text-[11px] uppercase text-ink/70">
-            Modal:
-          </span>
-          <div className="font-mono text-sm font-bold">
-            {formatRupiah(menu.modal)}
-          </div>
+          className="menu-row-progress"
+          role="img"
+          aria-label={"Untung setara " + menu.profitRate + " persen dari harga jual"}
+        >
+          <span
+            className={barTone}
+            style={{ width: Math.max(0, Math.min(100, menu.profitRate)) + "%" }}
+          />
         </div>
       </div>
-      <div className="mt-3 flex min-w-0 flex-col gap-1.5 border-t border-ink/10 pt-2 text-xs sm:flex-row sm:items-start sm:justify-between">
-        <span className="min-w-0 font-semibold">
-          Biaya terbesar: {menu.driver}
-        </span>
-        <span className="min-w-0 break-words font-mono text-[11px] text-ink/60 sm:max-w-[58%] sm:text-right">
-          {menu.servingsPerWeek > 0
-            ? `Perkiraan dari ${menu.servingsPerWeek} porsi yang kamu sebutkan`
-            : "Perkiraan jumlah jual belum diisi"}
-        </span>
+
+      <div className="menu-row-meta">
+        <span className="menu-row-meta-label">Untung per porsi</span>
+        <strong className={profitTone}>{formatRupiah(menu.profit)}</strong>
+        <p className="menu-row-price">Harga jual {formatRupiah(menu.price)}</p>
       </div>
-      <p className="mt-2 font-mono text-xs leading-relaxed text-ink/70">
-        Belum dikurangi sewa tempat, listrik bulanan, dan gaji pemilik.
-      </p>
+
+      <ChevronRight className="menu-row-chevron text-ink/35 transition-transform group-hover:translate-x-0.5 group-hover:text-accent-green" size={19} aria-hidden="true" />
     </Link>
   );
 }

@@ -17,7 +17,6 @@ async function DashboardNavigation() {
   const activeMenus = menus.filter((menu) => menu.status !== "diistirahatkan");
   const criticalCount = activeMenus.filter((menu) => menu.status === "tipis" || menu.status === "rugi").length;
   const menuCount = activeMenus.length;
-  // Jangan pernah mengaku "hari ini" tanpa memeriksanya.
   const sinkron = labelWaktuRelatif(profile.last_ingest_time);
 
   const hargaIso = keIsoTanggal(profile.latest_price_date);
@@ -39,7 +38,6 @@ async function DashboardNavigation() {
         hargaTanggal={hargaIso ? tanggalIndonesia(hargaIso) : null}
         hargaBasi={hargaBasi}
       />
-
     </>
   );
 }
@@ -66,15 +64,13 @@ export default function DashboardLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className="flex min-h-screen flex-col bg-cream pb-[calc(4rem+env(safe-area-inset-bottom))] md:flex-row md:pb-0">
-      <a href="#konten-warung" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:rounded focus:bg-white focus:p-3">
+      <a href="#konten-warung" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:rounded-lg focus:bg-white focus:p-3">
         Langsung ke konten
       </a>
-      {/* Data navigasi tidak boleh menahan kerangka halaman utama. Tanpa
-          boundary ini, loading.tsx baru terlihat sesudah kueri layout selesai. */}
       <Suspense fallback={<DashboardNavigationFallback />}>
         <DashboardNavigation />
       </Suspense>
-      <main id="konten-warung" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
+      <main id="konten-warung" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-9">
         <Suspense fallback={null}><TurInteraktif /></Suspense>
         {children}
       </main>

@@ -314,43 +314,35 @@ Pengelompokan: sehat ≥20% · tipis 0–20% · rugi <0%.
 
 ## 5. Arah visual
 
-**Utilitarian tenang.** Dirancang supaya terbaca di layar retak, di bawah
-matahari, oleh mata 45 tahun.
+**Leaf & Paper — hangat, tenang, editorial, dan fungsional.** Antarmuka
+harus terasa seperti alat bantu usaha yang dibuat dengan cermat, bukan
+dashboard SaaS dari template.
 
-**Hijau adalah warna merek. Hijau BUKAN warna status.**
+Hijau tetap menjadi warna merek, bukan penanda kondisi menu sehat. Menu yang
+sehat cukup menggunakan teks netral. Amber dan bata digunakan untuk kondisi
+yang perlu perhatian. Terracotta hanya aksen, bukan indikator status.
 
-Alasannya dua. Pertama, merah+hijau adalah kombinasi buta warna paling umum
-(±8% pria) — dilarang dipakai sebagai penanda status. Kedua, kalau hijau
-dipakai untuk merek sekaligus untuk "sehat", tidak ada yang bisa membedakan
-tombol dari penilaian.
+\`\`\`
+Warm Paper    #F7F3E9   latar aplikasi
+Soft White    #FFFEFB   surface dan panel
+Leaf Green    #285B43   merek, tombol utama, navigasi aktif
+Leaf Tint     #EAF0E8   latar lembut untuk navigasi dan konfirmasi
+Terracotta    #C47756   aksen visual terbatas
+Charcoal      #252923   teks utama
+Warm Border   #E4DED1   divider dan border
+Amber         #805914   perlu diperiksa
+Brick         #A04336   rugi
+\`\`\`
 
-Penyelesaiannya juga sesuai filosofi produk — **Takar hanya bersuara kalau ada
-masalah, jadi menu sehat seharusnya diam, bukan diberi lencana hijau.**
+**Tipografi:** IBM Plex Sans untuk judul dan isi. IBM Plex Mono hanya untuk
+angka yang membutuhkan perataan. Angka uang lebih menonjol daripada labelnya.
 
-```
-Hijau daun    #22683B   oklch(0.46 0.100 152)   MEREK — tombol, logo
-Oker          #956300   oklch(0.54 0.115  75)   perlu dicek
-Bata          #9A3322   oklch(0.47 0.140  32)   rugi
-Sehat         tanpa warna — teks netral, tenang
+**Komponen:** gunakan radius 10–20 px sesuai konteks, border 1 px yang lembut,
+dan bayangan sangat ringan. Utamakan whitespace dan divider daripada membuat
+card untuk setiap kelompok informasi.
 
-Latar         #F8FBF9   oklch(0.985 0.004 150)  putih bernada hijau tipis
-Teks          #191F1A   oklch(0.230 0.012 150)  kontras 16,1
-Teks lembut   #646B65   oklch(0.520 0.012 150)  kontras  5,3
-Garis         #DAE0DA   oklch(0.900 0.010 150)
-```
-
-Hijaunya **hijau daun pisang**, bukan hijau SaaS (`#10B981` emerald). Warna
-yang sudah akrab di warung: pembungkus nasi, daun pandan. Chroma ditahan di
-0,10 supaya tidak jadi hijau plastik.
-
-Seluruh kontras sudah dihitung dan lolos WCAG 2.1 AA. **Lima warna inti,
-tidak lebih.**
-
-- **Angka uang selalu jauh lebih besar dari labelnya.** Itu yang dia cari.
-- Angka pakai `font-variant-numeric: tabular-nums` supaya kolom rapi.
-- Font berkarakter tapi sangat terbaca. **Hindari Inter, Roboto, Arial.**
-- Tidak ada gradien, tidak ada bayangan berlebihan, tidak ada emoji.
-- Ikon: SVG stroke-based, satu gaya, grid 20/24 px.
+**Yang dihindari:** gradient dekoratif, glassmorphism, card bersarang, border
+tebal, badge untuk setiap informasi, warna neon, dan kombinasi banyak font.
 
 ---
 
