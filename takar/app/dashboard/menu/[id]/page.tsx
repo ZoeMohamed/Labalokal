@@ -110,19 +110,34 @@ export default async function MenuDetailPage({
         <p className="eyebrow">ANALISIS PENYEBAB</p>
         <h2 className="mt-2 font-heading text-2xl font-bold tracking-tight">Bahan mana yang paling menekan untung?</h2>
         {driver ? (
-          <dl className="mt-4 divide-y divide-ink/15">
-            <div className="flex flex-wrap justify-between gap-2 py-2">
-              <dt>{driver.driverName} · harga bahan naik {driver.driverPct}%</dt>
-              <dd className="font-semibold">+{formatRupiah(driver.driverRp)} / porsi</dd>
+          <div className="mt-5 grid gap-3 md:grid-cols-[1.3fr_1fr]">
+            <div className="insight-primary">
+              <p className="eyebrow">PENGARUH TERBESAR</p>
+              <h3 className="mt-2 text-xl font-semibold tracking-tight">{driver.driverName}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-ink/70">
+                Harga bahan naik {driver.driverPct}% dan menambah modal sekitar {formatRupiah(driver.driverRp)} per porsi.
+              </p>
+              <strong className="mt-3 block text-xl font-semibold tabular-nums">
+                +{formatRupiah(driver.driverRp)} <span className="text-xs font-normal text-ink/60">per porsi</span>
+              </strong>
             </div>
-            {driver.altRp > 0 && <div className="flex flex-wrap justify-between gap-2 py-2">
-              <dt>{driver.altName} · harga bahan naik {driver.altPct}%</dt>
-              <dd>+{formatRupiah(driver.altRp)} / porsi</dd>
-            </div>}
-          </dl>
-        ) : <p className="mt-2 text-sm text-ink/70">Belum ada kenaikan yang terukur pada bahan resep ini.</p>}
-        <Link href={`/dashboard/simulator?menuId=${id}&price=${sellPrice}`} className="action-secondary mt-4">
-          Simulasikan harga
+            {driver.altRp > 0 && (
+              <div className="rounded-xl border border-ink/10 bg-white/65 p-4">
+                <p className="eyebrow">DAMPAK BAHAN LAIN</p>
+                <h3 className="mt-2 text-lg font-semibold tracking-tight">{driver.altName}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink/70">
+                  Harga bahan naik {driver.altPct}% dengan tambahan modal {formatRupiah(driver.altRp)} per porsi.
+                </p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm leading-relaxed text-ink/70">
+            Belum ada kenaikan yang terukur pada bahan resep ini.
+          </p>
+        )}
+        <Link href={\`/dashboard/simulator?menuId=\${id}&price=\${sellPrice}\`} className="action-secondary mt-5">
+          Coba perubahan harga
         </Link>
       </section>
 
