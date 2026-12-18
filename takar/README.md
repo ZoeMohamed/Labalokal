@@ -35,8 +35,8 @@ Jalankan dari folder `takar`:
 | `npm run build` | Production build dan pemeriksaan TypeScript |
 | `npm run start` | Menjalankan hasil production build |
 | `npm run lint` | Pemeriksaan ESLint |
-| `npm test` | Seluruh uji unit (10 rangkaian) |
-| `npm run test:<nama>` | Satu rangkaian: `margin`, `time`, `bahan`, `biaya`, `prioritas`, `ocr`, `bi`, `rupiah`, `onboarding`, `kas` |
+| `npm test` | Seluruh uji unit (12 rangkaian) |
+| `npm run test:<nama>` | Satu rangkaian: `margin`, `time`, `bahan`, `biaya`, `prioritas`, `ocr`, `bi`, `rupiah`, `onboarding`, `kas`, `resep-ai`, `kompetitor` |
 | `npm run db:check` | Koneksi, jumlah baris, dan contoh data Supabase |
 | `npm run demo:bahan` | Memindahkan biaya lama warung demo menjadi bahan; uji coba bawaan, tambahkan `-- --terapkan` untuk menyimpan |
 | `npx tsx scripts/seed-regions.ts` | Mengisi 110 kota/kabupaten BI ke tabel `regions` |
@@ -86,7 +86,7 @@ takar/
 │   ├── ai/              OCR nota, pencocokan bahan, batas permintaan
 │   ├── auth/, supabase/, db/   Sesi pengguna, klien Supabase, koneksi Postgres dengan RLS
 │   └── data/            Katalog kota/kabupaten BI
-├── tests/               Uji unit (tsx)
+├── tests/               Uji unit — 12 rangkaian (tsx)
 ├── scripts/             Seed, cek database, pemindahan data demo, QA browser
 ├── public/              Logo
 ├── referensi/code.html  Prototipe HTML awal, hanya referensi visual
